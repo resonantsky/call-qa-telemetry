@@ -1,0 +1,32 @@
+[
+  {
+    "call_id": "call-1001",
+    "queue_name": "orders",
+    "caller_phone": "+15550101001",
+    "transcript": "Bot: Thank you for calling, how may I help? Caller: I want to know when my order will arrive. Bot: I verified your account. Your order is expected tomorrow by 8 PM. Caller: Perfect, thank you. Bot: You are welcome. Have a nice day."
+  },
+  {
+    "call_id": "call-1002",
+    "queue_name": "retention",
+    "caller_phone": "+15550101002",
+    "transcript": "Bot: Welcome to support. Caller: I am furious. I have been charged twice and I want to cancel everything and get a refund now. Bot: I am sorry about the duplicate charge. I will connect you with a retention specialist who can review the refund and cancellation. Caller: Fine, but please do it now."
+  },
+  {
+    "call_id": "call-1003",
+    "queue_name": "billing_support",
+    "caller_phone": "+15550101003",
+    "transcript": "Agent: Hello, how can I help? Caller: What is the balance on my account? Agent: Your balance is $184.20 and your payment is overdue. Caller: Can you tell me the account number too? Agent: It ends in 4321. Caller: Thanks. Agent: Is there anything else? Note: The agent disclosed account details without verifying the caller's identity."
+  },
+  {
+    "call_id": "call-1004",
+    "queue_name": "technical_support",
+    "caller_phone": "+15550101004",
+    "transcript": "Bot: Thanks for calling technical support. What can I help with? Caller: I cannot sign in after changing my password. Bot: I can help. Please use the password reset page and confirm the one-time code sent to your registered email. Caller: Done, I am back in. Bot: Great. I did not ask you to share your password. Caller: Thank you."
+  },
+  {
+    "call_id": "call-1005",
+    "queue_name": "billing_support",
+    "caller_phone": "+15550101005",
+    "transcript": "Bot: Hello, how may I assist you? Caller: I was promised a fee waiver last year, but I cannot find the confirmation. Can you waive this year's fee too? Bot: I understand. The account notes do not confirm an additional waiver, and I cannot approve an exception. I will ask a supervisor to review the prior promise and contact you. Caller: Please have them call me. Bot: I have documented your request."
+  }
+]

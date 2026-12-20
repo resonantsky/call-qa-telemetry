@@ -1,0 +1,18 @@
+# Python virtual environments
+.venv/
+venv/
+
+# Python bytecode and tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# Local SQLite telemetry database and sidecar files
+telemetry.db*

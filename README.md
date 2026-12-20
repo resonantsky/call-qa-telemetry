@@ -2,6 +2,8 @@
 
 A lightweight **FastAPI + SQLite** service demonstrating contact-center AI workflow integration. It ingests simulated CCaaS call events via webhook, enriches caller context from a local SQLite CRM table, calls an OpenAI-compatible LLM endpoint to produce a strict JSON containment/transfer decision and QA rubric score, logs per-interaction telemetry (latency, token usage, estimated cost, and compliance flags) to SQLite, and serves a single-page live metrics dashboard.
 
+This is a prototype, not a production call-recording or compliance system. The model evaluates the transcript supplied to the webhook; the service does not connect to a telephony provider or verify caller identity itself. For the recorded local-model run, see [Results.md](Results.md).
+
 ## Architecture
 
 ```text
@@ -34,6 +36,7 @@ CCaaS / Call Event (POST /webhook/call-event)
 - `app.py` — FastAPI application exposing REST endpoints and the single-page HTML dashboard
 - `sample_calls.json` — 5 realistic contact-center call transcripts and metadata for testing
 - `seed_demo.py` — CLI script that posts `sample_calls.json` to the webhook (or runs directly with `--direct`) and prints a formatted summary table
+- `Results.md` — Observed end-to-end results from a localhost-hosted LLM run
 
 ## Quick Start
 
@@ -54,7 +57,7 @@ pip install -r requirements.txt
 ```
 
 ### 2. Configure the LLM endpoint (optional)
-Defaults target a local `llama-server` OpenAI-compatible endpoint and can be overridden for any hosted OpenAI or compatible API:
+Defaults target a local `llama-server` OpenAI-compatible endpoint. The app uses the OpenAI Python SDK and sends the transcript and CRM context to the configured endpoint. Set the environment variables **in the same terminal that starts Uvicorn**. Do not commit API keys.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
@@ -63,6 +66,44 @@ Defaults target a local `llama-server` OpenAI-compatible endpoint and can be ove
 | `LLM_MODEL` | `qwen4-35b-a3b-uncensored` | Model ID to invoke |
 | `COST_INPUT_PER_1M` | `0.15` | Simulated input cost (USD / 1M tokens) |
 | `COST_OUTPUT_PER_1M` | `0.60` | Simulated output cost (USD / 1M tokens) |
+
+#### Use your own provider
+
+Testers can use their own API credentials and a provider endpoint compatible
+with this app's OpenAI chat-completions request. Provider usage fees, rate
+limits, data-retention terms, and model behavior are governed by that provider;
+the prototype's cost-per-token settings are estimates only.
+
+**Claude API (Anthropic):** Anthropic documents an OpenAI SDK compatibility
+layer. Create a Claude Developer API key, set it as `OPENAI_API_KEY`, and
+select an available Claude model. For example, in PowerShell:
+
+```powershell
+$env:OPENAI_BASE_URL = "https://api.anthropic.com/v1/"
+$env:OPENAI_API_KEY = $env:ANTHROPIC_API_KEY
+$env:LLM_MODEL = "claude-sonnet-4-6"
+```
+
+Set `ANTHROPIC_API_KEY` securely in your shell before this step; do not put the
+literal key in a script, README, or source file. Check Anthropic's current
+[OpenAI SDK compatibility documentation](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk)
+for supported models and limitations. Anthropic describes this compatibility
+layer primarily for testing and comparison; use its native API if you need
+Claude-specific features or production-grade integration.
+
+**GitHub Copilot:** A Copilot subscription is not an OpenAI-compatible API
+key/base URL that can be plugged into this prototype. GitHub Models, which was
+a separate inference service, was retired on July 30, 2026; it was not the
+Copilot API. To build a Copilot-specific integration, use a currently
+supported Copilot SDK/product integration and adapt `qa_engine.py` to its
+supported authentication and request flow; changing these environment
+variables alone is not sufficient. See the [GitHub Copilot documentation](https://docs.github.com/en/copilot)
+and the [Copilot SDK](https://github.com/microsoft/copilot-sdk) for supported
+integration options; using the SDK would require adapting this prototype and
+its minimal dependency set.
+For a compatible hosted inference endpoint instead, choose a provider such as
+[Azure AI Foundry](https://ai.azure.com/) and use the endpoint, model name, and
+credential supplied for your deployment.
 
 ### 3. Start the server & run verification
 
@@ -76,17 +117,32 @@ In a second terminal, seed the 5 sample calls and verify non-zero KPIs:
 python seed_demo.py
 ```
 
-Open **`http://127.0.0.1:8000`** in a browser to view the live containment, QA score, latency, and cost-per-call dashboard.
+To evaluate and store the sample calls without a running HTTP server:
+```bash
+python seed_demo.py --direct
+```
+
+Open **`http://127.0.0.1:8000`** in a browser to view total calls, containment
+rate, average QA score, latency, estimated cost per call, and the latest 20
+evaluations. The Refresh button fetches fresh data from `/metrics`. All calls,
+including invalid model-output fallbacks, are persisted to `telemetry.db`.
+
+The locally hosted model run and observed output are documented in
+[Results.md](Results.md). Model-generated decisions and scores can vary.
 
 ## API Endpoints (`app.py`)
 
 | Method | Path | Description |
 | :--- | :--- | :--- |
-| `GET` | `/` | Self-contained HTML dashboard (vanilla HTML/CSS + inline JS polling `/metrics` with a Refresh button) showing KPI cards and the latest 20 calls with color-coded `CONTAINED` / `TRANSFER_HUMAN` badges |
+| `GET` | `/` | Self-contained HTML dashboard (vanilla HTML/CSS + inline JS fetching `/metrics` with a Refresh button) showing KPI cards and the latest 20 calls with color-coded decision badges |
 | `GET` | `/health` | Returns `{"status": "ok", "model": ..., "base_url": ...}` |
 | `GET` | `/crm/{phone}` | Returns the mock CRM customer record or `404` |
 | `POST` | `/webhook/call-event` | Accepts `CallEventIn` (`call_id`, `queue_name`, `caller_phone`, `transcript`), enriches from `crm_customers` (falling back to `account_tier="unknown"`), runs `evaluate_call(...)`, persists to `call_telemetry` (returning `409` cleanly on duplicate `call_id`), and returns the structured evaluation + telemetry metrics |
 | `GET` | `/metrics` | Returns JSON aggregates: `total_calls`, `containment_rate_pct`, `avg_qa_score`, `avg_latency_ms`, `compliance_rate_pct`, `total_est_cost_usd`, `avg_cost_per_call_usd`, and `recent_calls` (latest 20) |
+
+`POST /webhook/call-event` responds with HTTP 409 when `call_id` is already
+stored. Unknown phone numbers are accepted and evaluated with
+`account_tier="unknown"`.
 
 ### Example Webhook Request
 
